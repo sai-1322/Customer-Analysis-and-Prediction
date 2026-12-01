@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Customer Analysis and Prediction</title>
+<style>
+body{font:15px system-ui,sans-serif;margin:0;background:#f4f6f8;color:#17202a}
+main{max-width:1000px;margin:auto;padding:16px}
+section{background:#fff;border-radius:8px;padding:16px;margin-bottom:16px;overflow-x:auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.cards b{display:block;font-size:26px}
+table{border-collapse:collapse;width:100%}td,th{padding:6px;border-bottom:1px solid #e3e7ea;text-align:left}
+.bar{background:#1f6f8b;height:10px;border-radius:5px}
+label{display:block;font-size:13px}input,select{width:100%;padding:6px;box-sizing:border-box}
+button{padding:8px 20px;margin-top:12px;background:#1f6f8b;color:#fff;border:0;border-radius:5px}
+.note{background:#fff3cd;padding:8px;border-radius:5px}
+</style></head><body><main>
+<h1>Customer Analysis and Prediction</h1>
+<p class="note">Demo on synthetic data. The churn pattern was built into the data.</p>
+<section class="cards" id="kpis"></section>
+<section><h2>Churn drivers</h2><table id="seg"></table></section>
+<section><h2>Predict one customer</h2>
+<form id="f" class="cards">
+<label>Contract<select name="contract"><option>Month-to-month</option><option>One year</option><option>Two year</option></select></label>
+<label>Internet<select name="internet_service"><option>Fiber optic</option><option>DSL</option><option>None</option></select></label>
+<label>Payment<select name="payment_method"><option>Electronic check</option><option>Mailed check</option><option>Bank transfer</option><option>Credit card</option></select></label>
+<label>Tenure (months)<input name="tenure_months" type="number" min="1" max="72" value="6" required></label>
+<label>Monthly charges<input name="monthly_charges" type="number" min="0" max="500" step="0.01" value="80" required></label>
+<label>Support tickets<input name="support_tickets" type="number" min="0" max="100" value="2" required></label>
+<label>Avg resolution hours<input name="avg_resolution_hours" type="number" min="0" max="720" value="72" required></label>
+<label>Senior citizen<select name="senior_citizen"><option value="0">No</option><option value="1">Yes</option></select></label>
+<div><button>Predict</button></div></form><p id="result" aria-live="polite"></p></section>
+<section><h2>Retention action list (top 20 by revenue at risk)</h2><table id="ret"></table></section>
+</main><script>
+const get=u=>fetch(u).then(r=>r.json());
+const table=(el,head,rows)=>el.innerHTML="<tr>"+head.map(h=>`<th>${h}</th>`).join("")+"</tr>"+rows.map(r=>"<tr>"+r.map(c=>`<td>${c}</td>`).join("")+"</tr>").join("");
+get("/api/summary").then(s=>{
+ const k=s.kpis,m=s.metrics;
+ kpis.innerHTML=[["Customers",k.customers.toLocaleString()],["Churn rate",k.churn_rate_pct+"%"],["Model recall",(m.recall*100).toFixed(1)+"%"],["Model precision",(m.precision*100).toFixed(1)+"%"]].map(([a,b])=>`<div>${a}<b>${b}</b></div>`).join("");
+ table(seg,["Segment","Churn rate","Share of all churn",""],s.segments.map(r=>[r.segment,r.churn_rate_pct+"%",r.share_of_all_churn_pct+"%",`<div class="bar" style="width:${r.share_of_all_churn_pct*2}px"></div>`]));
+});
+get("/api/retention").then(d=>table(ret,["Customer","Contract","Risk","Revenue at risk","Action"],d.map(r=>[r.customer_id,r.contract,(r.churn_probability*100).toFixed(0)+"%",r.revenue_at_risk,r.recommended_action])));
+f.onsubmit=async e=>{e.preventDefault();
+ const r=await fetch("/api/predict",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.fromEntries(new FormData(f)))});
+ const d=await r.json();
+ result.textContent=r.ok?`Churn probability ${(d.churn_probability*100).toFixed(1)}% · ${d.at_risk?"AT RISK":"Low risk"} · ${d.action}`:"Check the input values.";};
+</script></body></html>

@@ -1,0 +1,9 @@
+-- Create each as a New measure on table powerbi_customers
+Total Customers = COUNTROWS(powerbi_customers)
+Churned Customers = SUM(powerbi_customers[churn])
+Churn Rate = DIVIDE([Churned Customers], [Total Customers])
+Driver Segment Churned = CALCULATE([Churned Customers], powerbi_customers[m2m_delayed] = 1)
+Driver Share of Churn = DIVIDE([Driver Segment Churned], CALCULATE([Churned Customers], ALL(powerbi_customers)))
+Monthly Revenue Lost = CALCULATE(SUM(powerbi_customers[monthly_charges]), powerbi_customers[churn] = 1)
+At Risk Customers = CALCULATE([Total Customers], powerbi_customers[churn] = 0, powerbi_customers[predicted_churn] = 1)
+Revenue At Risk = SUM(retention_action_list[revenue_at_risk])
